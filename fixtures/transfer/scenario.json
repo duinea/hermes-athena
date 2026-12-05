@@ -1,0 +1,26 @@
+{
+  "dataset": "demo:revizii",
+  "producer_id": "8b5e3b18-9b83-4685-822f-a2f341323edd",
+  "package_id": "cf27c436-190e-44be-908d-08ac5ff1f7e3",
+  "source": {
+    "source_id": "31460597-3cda-4078-aa20-8996115b2ca0",
+    "name": "Buletinul de test",
+    "domains": ["buletin.example"],
+    "source_type": "html",
+    "rss_url": null
+  },
+  "article_id": "42b76c4a-1698-4a05-991d-87e0ba06a747",
+  "url": "https://buletin.example/proiect",
+  "versions": [
+    {
+      "revision_id": "35607567-f81e-47fa-8b48-27949511077c",
+      "collected_at": "2025-03-01T10:00:00Z",
+      "text": "📄 Institutul Meridian va semna contractul Orizont.\nData nu este cunoscută."
+    },
+    {
+      "revision_id": "b0034dec-ef75-41fc-97ec-fb0f92111a0a",
+      "collected_at": "2025-03-03T10:00:00Z",
+      "text": "📄 Institutul Meridian a semnat contractul Orizont pe 2 martie."
+    }
+  ]
+}

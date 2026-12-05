@@ -1,0 +1,62 @@
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata: {name: hermes-local, annotations: {"helm.sh/resource-policy": keep}}
+provisioner: kubernetes.io/no-provisioner
+volumeBindingMode: WaitForFirstConsumer
+reclaimPolicy: Retain
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata: {name: hermes-oracle, annotations: {"helm.sh/resource-policy": keep}}
+spec:
+  capacity: {storage: 32Gi}
+  volumeMode: Filesystem
+  accessModes: [ReadWriteOnce]
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: hermes-local
+  claimRef: {name: oracle, namespace: {{ .Release.Namespace }}}
+  local: {path: {{ printf "%s/hermes/oracle" .Values.storageRoot | quote }}}
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: kubernetes.io/hostname
+              operator: In
+              values: [{{ .Values.node | quote }}]
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: oracle, annotations: {"helm.sh/resource-policy": keep}}
+spec:
+  volumeName: hermes-oracle
+  storageClassName: hermes-local
+  accessModes: [ReadWriteOnce]
+  resources: {requests: {storage: 32Gi}}
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata: {name: hermes-data, annotations: {"helm.sh/resource-policy": keep}}
+spec:
+  capacity: {storage: 8Gi}
+  volumeMode: Filesystem
+  accessModes: [ReadWriteOnce]
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: hermes-local
+  claimRef: {name: data, namespace: {{ .Release.Namespace }}}
+  local: {path: {{ printf "%s/hermes/data" .Values.storageRoot | quote }}}
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: kubernetes.io/hostname
+              operator: In
+              values: [{{ .Values.node | quote }}]
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: data, annotations: {"helm.sh/resource-policy": keep}}
+spec:
+  volumeName: hermes-data
+  storageClassName: hermes-local
+  accessModes: [ReadWriteOnce]
+  resources: {requests: {storage: 8Gi}}

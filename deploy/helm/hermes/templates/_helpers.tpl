@@ -1,0 +1,35 @@
+{{- define "pod.base" -}}
+automountServiceAccountToken: false
+serviceAccountName: hermes
+nodeSelector:
+  kubernetes.io/hostname: {{ .Values.node | quote }}
+securityContext:
+  seccompProfile: {type: RuntimeDefault}
+{{- end }}
+{{- define "pod.staticNames" -}}
+dnsPolicy: None
+dnsConfig:
+  nameservers: ["127.0.0.1"]
+hostAliases:
+{{- range $name, $ip := .Values.serviceIPs }}
+  - ip: {{ $ip | quote }}
+    hostnames: [{{ $name | quote }}]
+{{- end }}
+{{- end }}
+{{- define "restricted" -}}
+runAsNonRoot: true
+runAsUser: 10001
+runAsGroup: 10001
+allowPrivilegeEscalation: false
+readOnlyRootFilesystem: true
+capabilities: {drop: ["ALL"]}
+{{- end }}
+{{- define "runtime.env" -}}
+envFrom:
+  - configMapRef: {name: settings}
+env:
+  - name: DB_USER
+    value: HERMES_RUN
+  - name: DB_PASSWORD
+    valueFrom: {secretKeyRef: {name: {{ .Values.secrets.runtime }}, key: password}}
+{{- end }}

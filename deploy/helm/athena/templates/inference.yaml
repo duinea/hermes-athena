@@ -1,0 +1,67 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: ollama}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {component: ollama}}
+  template:
+    metadata: {labels: {component: ollama}}
+    spec:
+      {{- include "pod.gpuGroups" . | nindent 6 }}
+      {{- include "pod.staticNames" . | nindent 6 }}
+      containers:
+        - name: ollama
+          image: {{ .Values.images.ollama | quote }}
+          imagePullPolicy: {{ .Values.pullPolicy }}
+          env:
+            - {name: HOME, value: /tmp}
+            - {name: OLLAMA_HOST, value: "0.0.0.0:11434"}
+            - {name: OLLAMA_MODELS, value: /models}
+            - {name: OLLAMA_NO_CLOUD, value: "1"}
+            - {name: OLLAMA_NUM_PARALLEL, value: "1"}
+            - {name: OLLAMA_MAX_LOADED_MODELS, value: "1"}
+          securityContext: {{- include "restricted" . | nindent 12 }}
+          ports: [{containerPort: 11434}]
+          readinessProbe: {httpGet: {path: /api/version, port: 11434}, periodSeconds: 10}
+          resources:
+            requests: {cpu: "500m", memory: 2Gi}
+            limits:
+              cpu: "6"
+              memory: 9Gi
+              {{- if .Values.gpu }}
+              amd.com/gpu: "1"
+              {{- end }}
+          volumeMounts:
+            - {name: models, mountPath: /models}
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - {name: models, persistentVolumeClaim: {claimName: models}}
+        - {name: tmp, emptyDir: {sizeLimit: 2Gi}}
+{{- if .Values.loadModel }}
+---
+apiVersion: batch/v1
+kind: Job
+metadata: {name: load-qwen25-845dbda0}
+spec:
+  backoffLimit: 2
+  template:
+    metadata: {labels: {component: model-loader}}
+    spec:
+      {{- include "pod.base" . | nindent 6 }}
+      {{- include "pod.staticNames" . | nindent 6 }}
+      restartPolicy: Never
+      containers:
+        - name: verify-and-load
+          image: {{ .Values.images.api | quote }}
+          imagePullPolicy: {{ .Values.pullPolicy }}
+          command: ["python","-m","ops.model"]
+          securityContext: {{- include "restricted" . | nindent 12 }}
+          resources: {requests: {memory: 64Mi, cpu: 50m}, limits: {memory: 128Mi, cpu: "1"}}
+          volumeMounts:
+            - {name: models, mountPath: /models}
+            - {name: bundle, mountPath: /bundle, readOnly: true}
+      volumes:
+        - {name: models, persistentVolumeClaim: {claimName: models}}
+        - {name: bundle, persistentVolumeClaim: {claimName: bundle, readOnly: true}}
+{{- end }}

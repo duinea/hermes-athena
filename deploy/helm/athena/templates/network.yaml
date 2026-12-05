@@ -1,0 +1,124 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: default-deny}
+spec: {podSelector: {}, policyTypes: [Ingress, Egress]}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: ui-to-api-egress}
+spec:
+  podSelector: {matchLabels: {component: ui}}
+  policyTypes: [Egress]
+  egress:
+    - to: [{podSelector: {matchLabels: {component: api}}}]
+      ports: [{port: 8000, protocol: TCP}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: ui-to-api-ingress}
+spec:
+  podSelector: {matchLabels: {component: api}}
+  policyTypes: [Ingress]
+  ingress:
+    - from: [{podSelector: {matchLabels: {component: ui}}}]
+      ports: [{port: 8000, protocol: TCP}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: api-to-oracle-egress}
+spec:
+  podSelector: {matchLabels: {component: api}}
+  policyTypes: [Egress]
+  egress:
+    - to: [{podSelector: {matchLabels: {component: oracle}}}]
+      ports: [{port: 1521, protocol: TCP}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: api-to-oracle-ingress}
+spec:
+  podSelector: {matchLabels: {component: oracle}}
+  policyTypes: [Ingress]
+  ingress:
+    - from: [{podSelector: {matchLabels: {component: api}}}]
+      ports: [{port: 1521, protocol: TCP}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: worker-to-oracle-egress}
+spec:
+  podSelector: {matchLabels: {component: worker}}
+  policyTypes: [Egress]
+  egress:
+    - to: [{podSelector: {matchLabels: {component: oracle}}}]
+      ports: [{port: 1521, protocol: TCP}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: worker-to-oracle-ingress}
+spec:
+  podSelector: {matchLabels: {component: oracle}}
+  policyTypes: [Ingress]
+  ingress:
+    - from: [{podSelector: {matchLabels: {component: worker}}}]
+      ports: [{port: 1521, protocol: TCP}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: migration-to-oracle-egress}
+spec:
+  podSelector: {matchLabels: {component: migration}}
+  policyTypes: [Egress]
+  egress:
+    - to: [{podSelector: {matchLabels: {component: oracle}}}]
+      ports: [{port: 1521, protocol: TCP}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: migration-to-oracle-ingress}
+spec:
+  podSelector: {matchLabels: {component: oracle}}
+  policyTypes: [Ingress]
+  ingress:
+    - from: [{podSelector: {matchLabels: {component: migration}}}]
+      ports: [{port: 1521, protocol: TCP}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: worker-to-ollama-egress}
+spec:
+  podSelector: {matchLabels: {component: worker}}
+  policyTypes: [Egress]
+  egress:
+    - to: [{podSelector: {matchLabels: {component: ollama}}}]
+      ports: [{port: 11434, protocol: TCP}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: worker-to-ollama-ingress}
+spec:
+  podSelector: {matchLabels: {component: ollama}}
+  policyTypes: [Ingress]
+  ingress:
+    - from: [{podSelector: {matchLabels: {component: worker}}}]
+      ports: [{port: 11434, protocol: TCP}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: api-to-ollama-egress}
+spec:
+  podSelector: {matchLabels: {component: api}}
+  policyTypes: [Egress]
+  egress:
+    - to: [{podSelector: {matchLabels: {component: ollama}}}]
+      ports: [{port: 11434, protocol: TCP}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: api-to-ollama-ingress}
+spec:
+  podSelector: {matchLabels: {component: ollama}}
+  policyTypes: [Ingress]
+  ingress:
+    - from: [{podSelector: {matchLabels: {component: api}}}]
+      ports: [{port: 11434, protocol: TCP}]

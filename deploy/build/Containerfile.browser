@@ -1,0 +1,8 @@
+FROM mcr.microsoft.com/playwright@sha256:65cefd09a5e943921ecd3a6e5414c603db2eb161e9eb48f2e2ccc63486dc7dc0
+WORKDIR /checks
+ENV PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 HOME=/tmp
+COPY tests/ui/package*.json ./
+RUN npm ci --no-audit --no-fund
+COPY deploy/build/browser-check.mjs .
+USER 10001:10001
+ENTRYPOINT ["node","browser-check.mjs"]

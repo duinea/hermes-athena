@@ -1,0 +1,9 @@
+Citește integral HERMES_ATHENA_CODEX_PROMPT.md și instrucțiunile
+existente ale repository-ului.
+
+Implementează proiectul descris, începând cu inspecția mediului
+și continuând etapizat până la fluxul MVP complet.
+
+Păstrează actualizat docs/IMPLEMENTATION_STATUS.md.
+Raportează separat ce ai implementat, ce ai verificat efectiv
+și ce este blocat de mediul disponibil.

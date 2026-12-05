@@ -1,0 +1,118 @@
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata: {name: athena-local, annotations: {"helm.sh/resource-policy": keep}}
+provisioner: kubernetes.io/no-provisioner
+volumeBindingMode: WaitForFirstConsumer
+reclaimPolicy: Retain
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata: {name: athena-oracle, annotations: {"helm.sh/resource-policy": keep}}
+spec:
+  capacity: {storage: 32Gi}
+  volumeMode: Filesystem
+  accessModes: [ReadWriteOnce]
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: athena-local
+  claimRef: {name: oracle, namespace: {{ .Release.Namespace }}}
+  local: {path: {{ printf "%s/athena/oracle" .Values.storageRoot | quote }}}
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: kubernetes.io/hostname
+              operator: In
+              values: [{{ .Values.node | quote }}]
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: oracle, annotations: {"helm.sh/resource-policy": keep}}
+spec:
+  volumeName: athena-oracle
+  storageClassName: athena-local
+  accessModes: [ReadWriteOnce]
+  resources: {requests: {storage: 32Gi}}
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata: {name: athena-data, annotations: {"helm.sh/resource-policy": keep}}
+spec:
+  capacity: {storage: 8Gi}
+  volumeMode: Filesystem
+  accessModes: [ReadWriteOnce]
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: athena-local
+  claimRef: {name: data, namespace: {{ .Release.Namespace }}}
+  local: {path: {{ printf "%s/athena/data" .Values.storageRoot | quote }}}
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: kubernetes.io/hostname
+              operator: In
+              values: [{{ .Values.node | quote }}]
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: data, annotations: {"helm.sh/resource-policy": keep}}
+spec:
+  volumeName: athena-data
+  storageClassName: athena-local
+  accessModes: [ReadWriteOnce]
+  resources: {requests: {storage: 8Gi}}
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata: {name: athena-models, annotations: {"helm.sh/resource-policy": keep}}
+spec:
+  capacity: {storage: 10Gi}
+  volumeMode: Filesystem
+  accessModes: [ReadWriteOnce]
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: athena-local
+  claimRef: {name: models, namespace: {{ .Release.Namespace }}}
+  local: {path: {{ printf "%s/athena/models" .Values.storageRoot | quote }}}
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: kubernetes.io/hostname
+              operator: In
+              values: [{{ .Values.node | quote }}]
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: models, annotations: {"helm.sh/resource-policy": keep}}
+spec:
+  volumeName: athena-models
+  storageClassName: athena-local
+  accessModes: [ReadWriteOnce]
+  resources: {requests: {storage: 10Gi}}
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata: {name: athena-bundle, annotations: {"helm.sh/resource-policy": keep}}
+spec:
+  capacity: {storage: 8Gi}
+  volumeMode: Filesystem
+  accessModes: [ReadWriteOnce]
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: athena-local
+  claimRef: {name: bundle, namespace: {{ .Release.Namespace }}}
+  local: {path: {{ printf "%s/athena/bundle" .Values.storageRoot | quote }}}
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: kubernetes.io/hostname
+              operator: In
+              values: [{{ .Values.node | quote }}]
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: bundle, annotations: {"helm.sh/resource-policy": keep}}
+spec:
+  volumeName: athena-bundle
+  storageClassName: athena-local
+  accessModes: [ReadWriteOnce]
+  resources: {requests: {storage: 8Gi}}

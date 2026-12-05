@@ -1,0 +1,13 @@
+.git
+.venv
+.work
+.ruff_cache
+.pytest_cache
+**/test-results
+**/node_modules
+**/dist
+**/__pycache__
+**/.env
+**/*.pem
+**/*.zip
+**/*.tar

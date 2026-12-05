@@ -1,0 +1,26 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata: {name: schedule}
+spec:
+  schedule: "* * * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 2
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 55
+      template:
+        metadata: {labels: {component: scheduler}}
+        spec:
+          {{- include "pod.base" . | nindent 10 }}
+          {{- include "pod.staticNames" . | nindent 10 }}
+          restartPolicy: Never
+          containers:
+            - name: scheduler
+              image: {{ .Values.images.api | quote }}
+              imagePullPolicy: {{ .Values.pullPolicy }}
+              command: ["python","-m","apps.hermes.scheduler"]
+              securityContext: {{- include "restricted" . | nindent 16 }}
+              resources: {requests: {cpu: 20m, memory: 64Mi}, limits: {cpu: 500m, memory: 256Mi}}
+              {{- include "runtime.env" . | nindent 14 }}

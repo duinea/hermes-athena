@@ -1,0 +1,118 @@
+{
+  "$schema": "https://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "images",
+    "pullPolicy",
+    "node",
+    "storageRoot",
+    "serviceIPs",
+    "secrets",
+    "migrationRevision",
+    "producerId",
+    "keyId",
+    "dataset"
+  ],
+  "properties": {
+    "images": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "api",
+        "ui",
+        "oracle"
+      ],
+      "properties": {
+        "api": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9./:_-]+@sha256:[a-f0-9]{64}$"
+        },
+        "ui": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9./:_-]+@sha256:[a-f0-9]{64}$"
+        },
+        "oracle": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9./:_-]+@sha256:[a-f0-9]{64}$"
+        }
+      }
+    },
+    "pullPolicy": {
+      "enum": [
+        "IfNotPresent",
+        "Never"
+      ]
+    },
+    "node": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9.-]+$"
+    },
+    "storageRoot": {
+      "type": "string",
+      "pattern": "^/[a-zA-Z0-9/_-]+$"
+    },
+    "serviceIPs": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "api",
+        "oracle"
+      ],
+      "properties": {
+        "api": {
+          "type": "string",
+          "format": "ipv4"
+        },
+        "oracle": {
+          "type": "string",
+          "format": "ipv4"
+        }
+      }
+    },
+    "secrets": {
+      "type": "object",
+      "required": [
+        "oracle",
+        "owner",
+        "runtime",
+        "keys"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "oracle": {
+          "type": "string",
+          "minLength": 1
+        },
+        "owner": {
+          "type": "string",
+          "minLength": 1
+        },
+        "runtime": {
+          "type": "string",
+          "minLength": 1
+        },
+        "keys": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "migrationRevision": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]{1,24}$"
+    },
+    "producerId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "dataset": {
+      "type": "string",
+      "pattern": "^(real|demo:[a-z0-9][a-z0-9_-]{0,47})$"
+    },
+    "keyId": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]{0,62}$"
+    }
+  }
+}

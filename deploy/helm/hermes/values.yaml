@@ -1,0 +1,20 @@
+# Complete api/ui from the output of scripts/build-images.sh.
+images:
+  api: ""
+  ui: ""
+  oracle: container-registry.oracle.com/database/free:23.26.3.0-amd64@sha256:c4d9b15a1b2240ce90730c23ce298fcdd34f6793792c1b3849181a080009c322
+pullPolicy: IfNotPresent
+node: lab-node
+storageRoot: /srv/hermes-athena
+serviceIPs:
+  api: 10.96.0.22
+  oracle: 10.96.0.23
+secrets:
+  oracle: oracle-admin
+  owner: oracle-owner
+  runtime: oracle-runtime
+  keys: transfer-keys
+producerId: ""
+keyId: dev-1
+dataset: real
+migrationRevision: v1

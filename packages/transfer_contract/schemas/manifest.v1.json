@@ -1,0 +1,120 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "Counts": {
+      "additionalProperties": false,
+      "properties": {
+        "sources": {
+          "maximum": 2000,
+          "minimum": 1,
+          "title": "Sources",
+          "type": "integer"
+        },
+        "articles": {
+          "maximum": 10000,
+          "minimum": 1,
+          "title": "Articles",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "sources",
+        "articles"
+      ],
+      "title": "Counts",
+      "type": "object"
+    },
+    "FileEntry": {
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "enum": [
+            "sources.jsonl",
+            "articles.jsonl"
+          ],
+          "title": "Path",
+          "type": "string"
+        },
+        "size": {
+          "maximum": 31457280,
+          "minimum": 0,
+          "title": "Size",
+          "type": "integer"
+        },
+        "sha256": {
+          "maxLength": 64,
+          "minLength": 64,
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "size",
+        "sha256"
+      ],
+      "title": "FileEntry",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "package_id": {
+      "format": "uuid",
+      "title": "Package Id",
+      "type": "string"
+    },
+    "producer_id": {
+      "format": "uuid",
+      "title": "Producer Id",
+      "type": "string"
+    },
+    "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+    },
+    "key_id": {
+      "maxLength": 63,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]{0,62}$",
+      "title": "Key Id",
+      "type": "string"
+    },
+    "dataset": {
+      "maxLength": 53,
+      "pattern": "^(real|demo:[a-z0-9][a-z0-9_-]{0,47})$",
+      "title": "Dataset",
+      "type": "string"
+    },
+    "counts": {
+      "$ref": "#/$defs/Counts"
+    },
+    "files": {
+      "items": {
+        "$ref": "#/$defs/FileEntry"
+      },
+      "maxItems": 2,
+      "minItems": 2,
+      "title": "Files",
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "package_id",
+    "producer_id",
+    "created_at",
+    "key_id",
+    "dataset",
+    "counts",
+    "files"
+  ],
+  "title": "Manifest",
+  "type": "object"
+}

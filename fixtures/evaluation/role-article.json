@@ -1,0 +1,9 @@
+{
+  "dataset":"demo:roles",
+  "producer_id":"3a78aa09-e757-406f-80b5-48a64eef8037",
+  "package_id":"5413f09d-ef78-4d4a-9c24-b90dc52795a0",
+  "created_at":"2024-01-03T08:30:00Z",
+  "source":{"source_id":"e38b4076-ee9f-45f1-b174-e6af1cb42c25","name":"Buletin sintetic Alun","domains":["alun.example"],"source_type":"fixture"},
+  "article":{"revision_id":"c5a93e9a-1966-4d64-9ba9-661e13b807f1","article_id":"435d0377-30e2-459b-b71b-7ecb0affb1dc","source_id":"e38b4076-ee9f-45f1-b174-e6af1cb42c25","original_url":"https://alun.example/decizie","canonical_url":"https://alun.example/decizie","title":"Decizie de numire (scenariu sintetic)","language":"ro","text":"La 2024-01-02, Ana Munte (DEMO:ana-munte) este director la Institutul Alun (DEMO:institutul-alun).","collected_at":"2024-01-03T08:00:00Z","parser_version":"fixture-1"}
+}
+

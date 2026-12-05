@@ -1,0 +1,104 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: api}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {component: api}}
+  template:
+    metadata: {labels: {component: api}}
+    spec:
+      {{- include "pod.base" . | nindent 6 }}
+      {{- include "pod.staticNames" . | nindent 6 }}
+      containers:
+        - name: api
+          image: {{ .Values.images.api | quote }}
+          imagePullPolicy: {{ .Values.pullPolicy }}
+          securityContext: {{- include "restricted" . | nindent 12 }}
+          command: ["uvicorn","apps.athena.backend.main:app","--host","0.0.0.0","--port","8000"]
+          {{- include "runtime.env" . | nindent 10 }}
+          ports: [{containerPort: 8000}]
+          readinessProbe:
+            httpGet: {path: /health/ready, port: 8000}
+            periodSeconds: 10
+            timeoutSeconds: 8
+          livenessProbe:
+            httpGet: {path: /health/live, port: 8000}
+            periodSeconds: 20
+          resources:
+            requests: {cpu: 50m, memory: 96Mi}
+            limits: {cpu: "1", memory: 512Mi}
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+            - {name: data, mountPath: /data}
+      volumes:
+        - {name: tmp, emptyDir: {sizeLimit: 256Mi}}
+        - {name: data, persistentVolumeClaim: {claimName: data}}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: worker}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {component: worker}}
+  template:
+    metadata: {labels: {component: worker}}
+    spec:
+      {{- include "pod.base" . | nindent 6 }}
+      {{- include "pod.staticNames" . | nindent 6 }}
+      containers:
+        - name: worker
+          image: {{ .Values.images.api | quote }}
+          imagePullPolicy: {{ .Values.pullPolicy }}
+          securityContext: {{- include "restricted" . | nindent 12 }}
+          command: ["python","-m","apps.athena.worker"]
+          {{- include "runtime.env" . | nindent 10 }}
+          readinessProbe:
+            exec: {command: ["python","-m","ops.worker_ready"]}
+            periodSeconds: 30
+            timeoutSeconds: 15
+          resources:
+            requests: {cpu: 50m, memory: 96Mi}
+            limits: {cpu: "1", memory: 1Gi}
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+            - {name: data, mountPath: /data}
+            - {name: keys, mountPath: /keys, readOnly: true}
+      volumes:
+        - {name: tmp, emptyDir: {sizeLimit: 256Mi}}
+        - {name: data, persistentVolumeClaim: {claimName: data}}
+        - {name: keys, secret: {secretName: {{ .Values.secrets.keys }}}}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: ui}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {component: ui}}
+  template:
+    metadata: {labels: {component: ui}}
+    spec:
+      {{- include "pod.base" . | nindent 6 }}
+      {{- include "pod.staticNames" . | nindent 6 }}
+      containers:
+        - name: ui
+          image: {{ .Values.images.ui | quote }}
+          imagePullPolicy: {{ .Values.pullPolicy }}
+          securityContext: {{- include "restricted" . | nindent 12 }}
+          ports: [{containerPort: 8080}]
+          readinessProbe:
+            httpGet: {path: /, port: 8080}
+            periodSeconds: 10
+            timeoutSeconds: 8
+          livenessProbe:
+            httpGet: {path: /, port: 8080}
+            periodSeconds: 20
+          resources:
+            requests: {cpu: 50m, memory: 32Mi}
+            limits: {cpu: "1", memory: 128Mi}
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - {name: tmp, emptyDir: {sizeLimit: 256Mi}}

@@ -1,0 +1,41 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: {name: oracle}
+spec:
+  replicas: 1
+  serviceName: oracle-headless
+  selector: {matchLabels: {component: oracle}}
+  template:
+    metadata: {labels: {component: oracle}}
+    spec:
+      {{- include "pod.base" . | nindent 6 }}
+      {{- include "pod.staticNames" . | nindent 6 }}
+      terminationGracePeriodSeconds: 180
+      containers:
+        - name: oracle
+          image: {{ .Values.images.oracle | quote }}
+          imagePullPolicy: {{ .Values.pullPolicy }}
+          env:
+            - name: ORACLE_PWD
+              valueFrom: {secretKeyRef: {name: {{ .Values.secrets.oracle }}, key: password}}
+          ports: [{containerPort: 1521}]
+          securityContext:
+            allowPrivilegeEscalation: false
+          startupProbe:
+            exec: {command: ["/bin/bash","-c","exec \"$SCRIPT_BASE_DIR/$CHECK_DB_FILE\""]}
+            periodSeconds: 15
+            timeoutSeconds: 12
+            failureThreshold: 80
+          readinessProbe:
+            exec: {command: ["/bin/bash","-c","exec \"$SCRIPT_BASE_DIR/$CHECK_DB_FILE\""]}
+            periodSeconds: 30
+            timeoutSeconds: 15
+          resources:
+            requests: {cpu: "500m", memory: 2Gi}
+            limits: {cpu: "2", memory: 4Gi}
+          volumeMounts:
+            - {name: database, mountPath: /opt/oracle/oradata}
+            - {name: shm, mountPath: /dev/shm}
+      volumes:
+        - {name: database, persistentVolumeClaim: {claimName: oracle}}
+        - {name: shm, emptyDir: {medium: Memory, sizeLimit: 2Gi}}

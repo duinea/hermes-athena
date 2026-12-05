@@ -1,0 +1,41 @@
+apiVersion: batch/v1
+kind: Job
+metadata: {name: "migrate-{{ .Values.migrationRevision }}"}
+spec:
+  parallelism: 1
+  completions: 1
+  backoffLimit: 3
+  activeDeadlineSeconds: 2400
+  template:
+    metadata: {labels: {component: migration}}
+    spec:
+      {{- include "pod.base" . | nindent 6 }}
+      {{- include "pod.staticNames" . | nindent 6 }}
+      restartPolicy: Never
+      initContainers:
+        - name: provision
+          image: {{ .Values.images.api | quote }}
+          imagePullPolicy: {{ .Values.pullPolicy }}
+          command: ["python","-m","ops.bootstrap"]
+          securityContext: {{- include "restricted" . | nindent 12 }}
+          resources: {requests: {memory: 64Mi, cpu: 20m}, limits: {memory: 256Mi, cpu: 500m}}
+          envFrom: [{configMapRef: {name: settings}}]
+          env:
+            - name: ORACLE_PWD
+              valueFrom: {secretKeyRef: {name: {{ .Values.secrets.oracle }}, key: password}}
+            - name: OWNER_PASSWORD
+              valueFrom: {secretKeyRef: {name: {{ .Values.secrets.owner }}, key: password}}
+            - name: RUN_PASSWORD
+              valueFrom: {secretKeyRef: {name: {{ .Values.secrets.runtime }}, key: password}}
+      containers:
+        - name: migrate
+          image: {{ .Values.images.api | quote }}
+          imagePullPolicy: {{ .Values.pullPolicy }}
+          securityContext: {{- include "restricted" . | nindent 12 }}
+          resources: {requests: {memory: 64Mi, cpu: 20m}, limits: {memory: 256Mi, cpu: 500m}}
+          command: ["sh","-ec","python -m packages.runtime.migrate && python -m ops.grants"]
+          envFrom: [{configMapRef: {name: settings}}]
+          env:
+            - {name: DB_USER, value: HERMES_OWNER}
+            - name: DB_PASSWORD
+              valueFrom: {secretKeyRef: {name: {{ .Values.secrets.owner }}, key: password}}

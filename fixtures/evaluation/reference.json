@@ -1,0 +1,9 @@
+{
+  "dataset":"demo:roles","record_key":"decizie-alun-2024","snapshot":1,
+  "subject_key":"DEMO:ana-munte","subject_type":"PERSON","subject_name":"Ana Munte","aliases":[],
+  "predicate":"HAS_ROLE_IN","object_key":"DEMO:institutul-alun","role":"director",
+  "modality":"realized","negated":false,"valid_from":"2024-01-01","valid_to":"2024-12-31",
+  "origin":"Registru sintetic Alun, decizia 1","justification":"Exemplu redactat pentru testul software.",
+  "source_class":"synthetic","origin_hashes":[],"independent":true
+}
+

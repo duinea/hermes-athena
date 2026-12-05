@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "source_id": {
+      "format": "uuid",
+      "title": "Source Id",
+      "type": "string"
+    },
+    "name": {
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+    },
+    "domains": {
+      "items": {
+        "maxLength": 253,
+        "minLength": 1,
+        "pattern": "^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$",
+        "type": "string"
+      },
+      "maxItems": 24,
+      "minItems": 1,
+      "title": "Domains",
+      "type": "array"
+    },
+    "source_type": {
+      "maxLength": 40,
+      "minLength": 1,
+      "title": "Source Type",
+      "type": "string"
+    },
+    "rss_url": {
+      "anyOf": [
+        {
+          "maxLength": 2048,
+          "minLength": 1,
+          "pattern": "^https?://",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Rss Url"
+    }
+  },
+  "required": [
+    "source_id",
+    "name",
+    "domains",
+    "source_type"
+  ],
+  "title": "Source",
+  "type": "object"
+}

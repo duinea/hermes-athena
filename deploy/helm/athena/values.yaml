@@ -1,0 +1,22 @@
+# Complete api/ui from the output of scripts/build-images.sh.
+images:
+  api: ""
+  ui: ""
+  oracle: container-registry.oracle.com/database/free:23.26.3.0-amd64@sha256:c4d9b15a1b2240ce90730c23ce298fcdd34f6793792c1b3849181a080009c322
+  ollama: docker.io/ollama/ollama:0.15.6-rocm@sha256:2e194ba3c197745ec61985d4dbe4f09f6bbab288346ef48bb1003acbda91ee66
+pullPolicy: IfNotPresent
+node: lab-node
+storageRoot: /srv/hermes-athena
+serviceIPs:
+  api: 10.96.0.32
+  oracle: 10.96.0.33
+  ollama: 10.96.0.34
+secrets:
+  oracle: oracle-admin
+  owner: oracle-owner
+  runtime: oracle-runtime
+  keys: transfer-keys
+gpu: true
+gpuGroups: []
+loadModel: true
+migrationRevision: v1
