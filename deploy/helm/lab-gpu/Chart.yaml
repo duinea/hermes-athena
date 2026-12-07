@@ -1,0 +1,4 @@
+apiVersion: v2
+name: lab-gpu
+version: 0.1.0
+description: Inferență exclusivă pe placa laboratorului Hermes–Athena

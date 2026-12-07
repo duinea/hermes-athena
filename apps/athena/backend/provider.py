@@ -9,9 +9,21 @@ import httpx
 
 from .ontology import Extraction
 
-MODEL = "qwen2.5:7b-instruct-q4_K_M"
-PROMPT = Path(__file__).with_name("prompts").joinpath("extract-v1.txt").read_text(encoding="utf-8")
+MODEL = "qwen2.5:14b-instruct-q4_K_M"
+PROMPT_VERSION = "extract-v2"
+PROMPT = Path(__file__).with_name("prompts").joinpath(f"{PROMPT_VERSION}.txt").read_text(encoding="utf-8")
 SETTINGS = {"num_ctx": 8192, "num_predict": 2500, "temperature": 0, "seed": 7}
+
+
+def generation_schema():
+    schema = Extraction.model_json_schema()
+    # Ollama's grammar compiler cannot represent these constraints. Pydantic
+    # still validates the original patterns on every generated response.
+    for model, field in (("Entity", "identifier"), ("Statement", "amount")):
+        variants = schema["$defs"][model]["properties"][field]["anyOf"]
+        for variant in variants:
+            variant.pop("pattern", None)
+    return schema
 
 
 class ModelUnavailable(RuntimeError):
@@ -68,7 +80,7 @@ class Ollama:
                 digest=model["digest"],
                 quantization=model["details"]["quantization_level"],
                 runtime="ollama/" + version,
-                prompt_version="extract-v1",
+                prompt_version=PROMPT_VERSION,
                 schema_version="1",
                 settings=SETTINGS,
             )
@@ -83,7 +95,7 @@ class Ollama:
                     json={
                         "model": self.model,
                         "stream": False,
-                        "format": Extraction.model_json_schema(),
+                        "format": generation_schema(),
                         "options": SETTINGS,
                         "messages": [
                             {"role": "system", "content": PROMPT},

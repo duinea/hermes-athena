@@ -9,6 +9,7 @@ charset-normalizer==3.5.3
 click==8.5.1
 colorama==0.4.6
 courlan==1.4.0
+PyJWT==2.15.1
 cryptography==46.0.3
 dateparser==1.5.1
 fastapi==0.121.3

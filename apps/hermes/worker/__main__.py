@@ -10,4 +10,4 @@ def failed(cur, job_id, kind, payload, reason):
 
 
 if __name__ == "__main__":
-    run({"collect": collect, "rss": collect, "export": export}, failed)
+    run({"collect": collect, "rss": collect, "discover": collect, "export": export}, failed)

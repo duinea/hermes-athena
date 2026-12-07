@@ -35,7 +35,9 @@ done
 # Upstream manifests are referenced by digest. Archive serialization may produce a distinct digest.
 oracle="container-registry.oracle.com/database/free@sha256:c4d9b15a1b2240ce90730c23ce298fcdd34f6793792c1b3849181a080009c322"
 save oracle "docker://$oracle" "localhost/$app-oracle:23.26.3.0"
-if [[ "$app" == athena ]]; then
+if [[ "$app" == hermes ]]; then
+  save ollama "docker://docker.io/ollama/ollama@sha256:17c6fdf679fc5da465ac14132801be16e92d3064dd31be33a41334697729aa36" "localhost/hermes-ollama:0.30.0-cpu"
+else
   buildah bud --arch amd64 --format oci -f deploy/build/Containerfile.browser -t localhost/athena-browser:0.1.0 .
   save browser containers-storage:localhost/athena-browser:0.1.0 localhost/athena-browser:0.1.0
   runtime="docker.io/ollama/ollama@sha256:2e194ba3c197745ec61985d4dbe4f09f6bbab288346ef48bb1003acbda91ee66"

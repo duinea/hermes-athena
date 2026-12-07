@@ -39,10 +39,12 @@ async function open(page, app, respond, role = "analist") {
       return route.abort();
     }
     if (!url.pathname.startsWith("/api/")) return route.continue();
+    if (url.pathname === "/api/auth/config") return route.fulfill({ json: { provider: "local" } });
     if (route.request().headers().authorization !== "Basic " + Buffer.from("ui:test-only").toString("base64"))
       return route.fulfill({ status: 401, json: { detail: "Autentificare necesară" } });
     const p = url.pathname.slice(4);
     if (p === "/me") return route.fulfill({ json: { username: "ui", role } });
+    if (p === "/gpu") return route.fulfill({ json: { shared: false } });
     if (p === "/jobs") return route.fulfill({ json: [] });
     if (p === "/dashboard")
       return route.fulfill({
@@ -192,4 +194,21 @@ test("Athena • model indisponibil și rol cititor", async ({ page }) => {
   await nav(page, "Importuri");
   await expect(page.getByText("Niciun pachet încărcat.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Trimite la validare" })).toHaveCount(0);
+});
+
+test("Hermes • configurarea unei surse dintr-un singur link", async ({ page }) => {
+  let submitted;
+  await open(page, "hermes", (path, req) => {
+    if (path === "/sources") return submitted ? [sampleSource] : [];
+    if (path === "/sources/site") {
+      submitted = req.postDataJSON();
+      return { id: "site-a", job_id: "job-a" };
+    }
+  }, "admin");
+  await nav(page, "Surse");
+  await page.getByRole("button", { name: "Adaugă sursă" }).click();
+  await page.getByLabel("Adresa site-ului").fill("https://example.org");
+  await page.getByRole("button", { name: "Configurează și colectează" }).click();
+  await expect(page.getByRole("status")).toContainText("Site înregistrat");
+  expect(submitted).toEqual({ url: "https://example.org" });
 });

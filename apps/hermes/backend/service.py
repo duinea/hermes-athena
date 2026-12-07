@@ -10,7 +10,8 @@ from packages.runtime.db import audit, dump, now, one, rows, tx, uid
 from packages.runtime.jobs import enqueue, owned
 from packages.transfer_contract import Article, Source, write_package
 
-from .collector import extract, fetch, links
+from .collector import checked, extract, fetch, links
+from .discovery import DiscoveryError, discover
 
 
 def source_view(row):
@@ -45,6 +46,21 @@ def collect(job, payload):
         return
     try:
         final, content, http_modified = fetch(payload["url"], source["domains"])
+        if job[1] == "discover":
+            name, feed, urls = discover(final, content, source["domains"])
+            with owned(job, final=True) as cur:
+                current = source_view(one(cur, "select * from sources where id=:i for update", i=source["id"]))
+                if not current["active"] or current["rss_url"] or current["domains"] != source["domains"]:
+                    return
+                for url in urls:
+                    checked(url, current["domains"])
+                    queue_url(cur, source["id"], url)
+                cur.execute(
+                    """update sources set name=:1,rss_url=:2,kind=:3,last_result=:4 where id=:5""",
+                    [name if name and current["name"] == current["domains"][0][:150] else current["name"],
+                     feed, "rss" if feed else "html", "rss_ok" if feed else "discovery_ok", source["id"]],
+                )
+            return
         if job[1] == "rss":
             with owned(job, final=True) as cur:
                 for url in links(content, final, source["domains"]):
@@ -88,31 +104,44 @@ def collect(job, payload):
                 cur.execute("insert into outbox(revision_id) values(:1)", [revision_id])
             cur.execute("update sources set last_result='article_ok' where id=:1", [source["id"]])
     except Exception as exc:
+        reason = getattr(exc, "code", None) or type(exc).__name__
+        if isinstance(exc, (ValueError, PermissionError)) and str(exc) in {
+            "robots_denied", "robots_unavailable", "url_not_allowed", "non_public_address",
+            "article_without_text", "redirect_limit", "fetch_limit", "invalid_feed",
+        }:
+            reason = str(exc)
+            exc = DiscoveryError(reason)
         with owned(job) as cur:
             cur.execute(
-                "update sources set last_result=:1 where id=:2", [type(exc).__name__, source["id"]]
+                "update sources set last_result=:1 where id=:2", [reason, source["id"]]
             )
-        raise
+        raise exc
+
+
+def queue_poll(cur, source_id, kind, url, minutes):
+    key = kind + ":" + source_id
+    cur.execute(
+        "update jobs set dedupe_key=null where dedupe_key=:1 and state in ('done','failed')", [key]
+    )
+    job_id = enqueue(cur, kind, {"source_id": source_id, "url": url}, key)
+    cur.execute(
+        "update sources set next_poll=systimestamp+numtodsinterval(:1,'MINUTE') where id=:2",
+        [minutes, source_id],
+    )
+    return job_id
 
 
 def schedule():
     with tx() as cur:
         for src in rows(
             cur,
-            """select id,rss_url,interval_minutes from sources where active=1
-                and rss_url is not null and next_poll<=systimestamp for update skip locked""",
+            """select s.id,s.rss_url,t.site_url,s.interval_minutes from sources s
+            left join source_sites t on t.source_id=s.id
+            where s.active=1 and (s.rss_url is not null or t.site_url is not null)
+            and s.next_poll<=systimestamp for update of s.next_poll skip locked""",
         ):
-            key = "rss:" + src["id"]
-            cur.execute(
-                "update jobs set dedupe_key=null where dedupe_key=:1 and state in ('done','failed')",
-                [key],
-            )
-            enqueue(cur, "rss", {"source_id": src["id"], "url": src["rss_url"]}, key)
-            cur.execute(
-                """update sources set next_poll=systimestamp+numtodsinterval(:1,'MINUTE')
-                            where id=:2""",
-                [src["interval_minutes"], src["id"]],
-            )
+            queue_poll(cur, src["id"], "rss" if src["rss_url"] else "discover",
+                       src["rss_url"] or src["site_url"], src["interval_minutes"])
 
 
 def start_export(cur, actor):

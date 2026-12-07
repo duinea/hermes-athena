@@ -20,3 +20,13 @@ gpu: true
 gpuGroups: []
 loadModel: true
 migrationRevision: v1
+
+labGpu: false
+
+gateway:
+  enabled: false
+  name: lab
+  namespace: ingress-system
+  hostname: athena.localhost
+
+labKeycloak: false

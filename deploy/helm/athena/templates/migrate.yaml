@@ -14,7 +14,7 @@ spec:
       restartPolicy: Never
       initContainers:
         - name: provision
-          image: {{ .Values.images.api | quote }}
+          image: {{ default .Values.images.api .Values.images.migration | quote }}
           imagePullPolicy: {{ .Values.pullPolicy }}
           command: ["python","-m","ops.bootstrap"]
           securityContext: {{- include "restricted" . | nindent 12 }}
@@ -29,7 +29,7 @@ spec:
               valueFrom: {secretKeyRef: {name: {{ .Values.secrets.runtime }}, key: password}}
       containers:
         - name: migrate
-          image: {{ .Values.images.api | quote }}
+          image: {{ default .Values.images.api .Values.images.migration | quote }}
           imagePullPolicy: {{ .Values.pullPolicy }}
           securityContext: {{- include "restricted" . | nindent 12 }}
           resources: {requests: {memory: 64Mi, cpu: 20m}, limits: {memory: 256Mi, cpu: 500m}}

@@ -1,3 +1,4 @@
+import portrait from "./assets/portrait.webp";
 import { lazy, Suspense, useState } from "react";
 import type { FormEvent } from "react";
 import { createRoot } from "react-dom/client";
@@ -302,5 +303,5 @@ function page({ page, navigate }: PageProps) {
   }
 }
 createRoot(document.getElementById("root")!).render(
-  <Console brand="Athena" subtitle="Analiză și dovezi" nav={nav} render={page} />,
+  <Console portrait={portrait} brand="Athena" subtitle="Analiză și dovezi" nav={nav} render={page} />,
 );

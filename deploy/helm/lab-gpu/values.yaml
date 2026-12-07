@@ -1,0 +1,5 @@
+node: raduq-pc
+renderGroup: 990
+runtimeImage: docker.io/ollama/ollama@sha256:d516ffc708e1daa6bbdd59547f9473f56057445a04f75841a8bbbe4fe3501f48
+gatewayImage: ""
+pullPolicy: IfNotPresent

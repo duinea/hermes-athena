@@ -4,7 +4,11 @@ Două aplicații web în română pentru colectarea articolelor și examinarea a
 
 **Stadiul verificării.** Există cod, migrații, două interfețe construite, chart-uri Helm și teste executabile. Verificarea integrală pe cluster, persistența Oracle și inferența GPU în pod necesită un nod kubeadm accesibil. Rezultatele măsurate și probele rămase sunt în [raportul de implementare](docs/IMPLEMENTATION_STATUS.md).
 
-## Pornire pe un laborator pregătit
+## Acces în laboratorul conectat
+
+Deschide [Hermes](http://hermes.localhost:8088/) sau [Athena](http://athena.localhost:8088/). Keycloak afișează formularul aplicației și te întoarce la pagina cerută. Conturile și rolurile se administrează în domeniul aplicației din [consola Keycloak](http://auth.localhost:8088/admin/).
+
+## Pornire în profilul independent
 
 Urmează pașii de [bootstrap, stocare, secrete și pregătire a imaginilor](docs/KUBERNETES.md). Aceștia includ instalarea administrativă a nodului Linux, containerd cu CRI, Calico, pregătirea PV-urilor, build cu Buildah, transfer cu Skopeo, import în containerd și verificarea modelului local. Pe Windows se poate lucra cu sursele și instrumentele client. Identificarea GPU în sistemul Windows nu stabilește accesul din nodul Linux.
 

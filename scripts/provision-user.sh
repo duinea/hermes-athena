@@ -6,6 +6,11 @@ app=${1:?hermes or athena}; context=${2:?authorized context}; username=${3:?user
 [[ "$(kubectl config current-context)" == "$context" ]]
 k=(kubectl --context "$context" -n "$app")
 "${k[@]}" get ns "$app" -o name | grep -Fx "namespace/$app"
+provider=$("${k[@]}" get deploy api -o jsonpath='{.spec.template.spec.containers[0].env[?(@.name=="KEYCLOAK_URL")].value}')
+if [[ -n "$provider" ]]; then
+  echo "Conturile $app se administrează în $provider/admin/master/console/#/$app/users." >&2
+  exit 1
+fi
 # Reuse the migration Job's owner container spec, excluding its privileged init container.
 job=$("${k[@]}" get job -l "" -o json | python3 -c 'import json,sys; print(sorted((i for i in json.load(sys.stdin)["items"] if i["metadata"]["name"].startswith("migrate-")), key=lambda i:i["metadata"]["creationTimestamp"])[-1]["metadata"]["name"])')
 pod=$("${k[@]}" get job "$job" -o json | python3 -c '

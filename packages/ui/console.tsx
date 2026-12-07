@@ -1,5 +1,8 @@
 import { createContext, Fragment, useCallback, useContext, useEffect, useRef, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
+import { browserAuth } from "./auth";
+import type Keycloak from "keycloak-js";
+import { Icon } from "./icons";
 import "./theme.css";
 
 export type Row = Record<string, any>;
@@ -128,6 +131,14 @@ const labels: Record<string, string> = {
   interrupted: "Întrerupt",
   analysis_error: "Eroare de analiză",
   invalid_extraction: "Extracție invalidă",
+  discover: "Descoperire articole",
+  discovery_pending: "Configurare în așteptare",
+  discovery_ok: "Articole identificate",
+  collection_model_unavailable: "Model de colectare indisponibil",
+  collection_model_invalid: "Selecție AI invalidă",
+  no_article_links: "Niciun link către articole identificat",
+  robots_denied: "Site-ul blochează colectarea prin robots.txt",
+  robots_unavailable: "Regulile robots.txt nu au putut fi verificate",
   article_ok: "Articol colectat",
   rss_ok: "Flux RSS parcurs",
   reassess: "Reevaluare",
@@ -260,45 +271,11 @@ export const NavLink = ({ children, onClick }: { children: ReactNode; onClick: (
     {children}
   </button>
 );
-type Nav = [string, string];
-export type PageProps = { page: string; navigate: (page: string) => void };
-export function Console({
-  brand,
-  subtitle,
-  nav,
-  render,
-}: {
-  brand: string;
-  subtitle: string;
-  nav: Nav[];
-  render: (props: PageProps) => ReactNode;
-}) {
-  const [session, setSession] = useState<Session | null>(null);
-  const [page, setPage] = useState(window.location.hash.slice(1) || nav[0][0]);
-  const navTo = (id: string) => {
-    window.location.hash = id;
-    setPage(id);
-  };
-  useEffect(() => {
-    const onHash = () => setPage(window.location.hash.slice(1) || nav[0][0]);
-    window.addEventListener("hashchange", onHash);
-    return () => window.removeEventListener("hashchange", onHash);
-  }, [nav]);
-  const current = nav.find(([id]) => id === page) ?? nav[0];
-  const action = useAction();
-  async function login(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const form = e.currentTarget,
-      values = new FormData(form);
-    const credential = btoa(
-      Array.from(new TextEncoder().encode(values.get("username") + ":" + values.get("password")), (b) =>
-        String.fromCharCode(b),
-      ).join(""),
-    );
-    async function request(path: string, init: RequestInit = {}) {
+function makeRequest(authorization: () => Promise<string>, unauthorized: () => void) {
+    return async function request(path: string, init: RequestInit = {}) {
       if (!path.startsWith("/") || path.startsWith("//")) throw new Error("Rută invalidă.");
       const headers = new Headers(init.headers);
-      headers.set("Authorization", "Basic " + credential);
+      headers.set("Authorization", await authorization());
       const deadline = AbortSignal.timeout(path.startsWith("/graph?") ? 15000 : 120000);
       const signal = init.signal ? AbortSignal.any([deadline, init.signal]) : deadline;
       const response = await fetch("/api" + path, {
@@ -310,7 +287,9 @@ export function Console({
         credentials: "omit",
       });
       if (!response.ok) {
-        if (response.status === 401) setSession(null);
+        if (response.status === 401) {
+          unauthorized();
+        }
         const info = await response.json().catch(() => ({}));
         const detail =
           typeof info.detail === "string"
@@ -324,16 +303,105 @@ export function Console({
       }
       return response;
     }
+}
+type Nav = [string, string];
+export type PageProps = { page: string; navigate: (page: string) => void };
+export function Console({
+  brand,
+  portrait,
+  subtitle,
+  nav,
+  render,
+}: {
+  brand: "Hermes" | "Athena";
+  portrait: string;
+  subtitle: string;
+  nav: Nav[];
+  render: (props: PageProps) => ReactNode;
+}) {
+  const [session, setSession] = useState<Session | null>(null);
+  const [page, setPage] = useState(window.location.hash.slice(1) || nav[0][0]);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const navTo = (id: string) => {
+    setMenuOpen(false);
+    window.scrollTo(0, 0);
+    window.location.hash = id;
+    setPage(id);
+  };
+  useEffect(() => {
+    const onHash = () => setPage(window.location.hash.slice(1) || nav[0][0]);
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, [nav]);
+  const current = nav.find(([id]) => id === page) ?? nav[0];
+  const action = useAction();
+  const [authMode, setAuthMode] = useState<"loading" | "local" | "keycloak">("loading");
+  const [authError, setAuthError] = useState("");
+  const client = useRef<Keycloak | null>(null);
+  useEffect(() => {
+    let active = true;
+    async function start() {
+      const kc = await browserAuth();
+      if (!active) return;
+      if (!kc) {
+        setAuthMode("local");
+        return;
+      }
+      client.current = kc;
+      setAuthMode("keycloak");
+      const loginAgain = () => { void kc.login(); };
+      const request = makeRequest(async () => {
+        try {
+          await kc.updateToken(30);
+        } catch {
+          loginAgain();
+          throw new Error("Sesiunea a expirat.");
+        }
+        return "Bearer " + kc.token;
+      }, loginAgain);
+      const identity: Identity = await (await request("/me")).json();
+      if (active) {
+        setPage(window.location.hash.slice(1) || nav[0][0]);
+        setSession({ ...identity, request });
+      }
+    }
+    void start().catch((e) => { if (active) setAuthError(errorMessage(e)); });
+    return () => { active = false; };
+  }, [nav]);
+  function logout() {
+    if (client.current) void client.current.logout({ redirectUri: window.location.origin + "/" });
+    else setSession(null);
+  }
+  async function login(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const form = e.currentTarget,
+      values = new FormData(form);
+    const credential = btoa(
+      Array.from(new TextEncoder().encode(values.get("username") + ":" + values.get("password")), (b) =>
+        String.fromCharCode(b),
+      ).join(""),
+    );
+    const request = makeRequest(async () => "Basic " + credential, () => {
+      setShowPassword(false);
+      setSession(null);
+    });
     await action.run(async () => {
       const identity: Identity = await (await request("/me")).json();
       form.reset();
+      setShowPassword(false);
+      setMenuOpen(false);
       setSession({ ...identity, request });
     });
   }
+  const hermes = brand === "Hermes";
+  const mission = hermes
+    ? "Colectează articole din sursele tale și pregătește pachete semnate pentru transfer."
+    : "Explorează relațiile dintre entități și verifică afirmațiile pe baza dovezilor.";
   const logo = (
     <div className="brand">
-      <span className="sigil" aria-hidden="true">
-        {brand[0]}
+      <span className="sigil">
+        <Icon name="emblem" />
       </span>
       <div>
         <strong>{brand}</strong>
@@ -341,60 +409,176 @@ export function Console({
       </div>
     </div>
   );
+  if (authError) return <main className={"login " + brand.toLowerCase()}><p role="alert">{authError}</p>
+    <button onClick={() => window.location.reload()}>Reîncearcă</button>
+    {client.current && <button onClick={logout}>Deconectare</button>}</main>;
+  if (!session && authMode !== "local") return <p role="status">Se verifică sesiunea…</p>;
   if (!session)
     return (
       <main className={"login " + brand.toLowerCase()}>
-        <section className="login-card">
-          {logo}
-          <h1>Autentificare</h1>
-          <form onSubmit={login}>
-            <Field title="Utilizator">
-              <input required name="username" autoComplete="username" autoFocus maxLength={120} />
-            </Field>
-            <Field title="Parolă">
-              <input
-                required
-                type="password"
-                name="password"
-                autoComplete="current-password"
-                maxLength={1024}
-              />
-            </Field>
-            {action.notice}
-            <button disabled={action.busy}>{action.busy ? "Se verifică…" : "Intră în aplicație"}</button>
-          </form>
-        </section>
+        <header className="masthead">
+          <div className="suite">
+            <span className="suite-mark">
+              <Icon name="emblem" />
+            </span>
+            Hermes <i>/</i> Athena
+          </div>
+          <span className="host">
+            <Icon name="host" />
+            {window.location.hostname}
+          </span>
+        </header>
+        <div className="login-layout">
+          <section className="cover" aria-label={brand}>
+            <img className="cover-portrait" src={portrait} alt="" />
+            <span className="cover-label">
+              <i />
+              {subtitle}
+            </span>
+            <div className="cover-copy">
+              <div className="display-name">{brand}</div>
+              <p>{mission}</p>
+            </div>
+          </section>
+          <section className="login-card">
+            <div className="login-inner">
+              <div className="overline">
+                <span />
+                Acces operator
+              </div>
+              <h1>Autentificare</h1>
+              <p className="login-intro">Introdu datele contului tău {brand}.</p>
+              <form onSubmit={login}>
+                <Field title="Utilizator">
+                  <span className="input-wrap">
+                    <Icon name="user" />
+                    <input
+                      required
+                      name="username"
+                      placeholder="Nume de utilizator"
+                      autoComplete="username"
+                      maxLength={120}
+                    />
+                  </span>
+                </Field>
+                <div className="field">
+                  <label htmlFor="login-password">Parolă</label>
+                  <div className="input-wrap">
+                    <Icon name="lock" />
+                    <input
+                      id="login-password"
+                      required
+                      type={showPassword ? "text" : "password"}
+                      name="password"
+                      placeholder="Introdu parola"
+                      autoComplete="current-password"
+                      maxLength={1024}
+                    />
+                    <button
+                      className="eye-button"
+                      type="button"
+                      aria-label={showPassword ? "Ascunde parola" : "Afișează parola"}
+                      onClick={() => setShowPassword(!showPassword)}
+                    >
+                      <Icon name={showPassword ? "hidden" : "eye"} />
+                    </button>
+                  </div>
+                </div>
+                {action.notice}
+                <button className="enter" disabled={action.busy}>
+                  {action.busy ? "Se verifică…" : "Intră în aplicație"}
+                  <Icon name="arrow" />
+                </button>
+              </form>
+            </div>
+          </section>
+        </div>
       </main>
     );
+  const dashboard = current[0] === "dashboard";
+  const shortcut = hermes
+    ? session.role === "cititor"
+      ? ["articles", "Consultă articolele"]
+      : ["collect", "Colectează un articol"]
+    : ["graph", "Explorează graful"];
   return (
     <Context.Provider value={session}>
       <div className={"workspace " + brand.toLowerCase()}>
         <aside className="sidebar">
-          {logo}
-          <nav aria-label="Navigare principală">
-            {nav.map(([id, label]) => (
-              <button
-                key={id}
-                aria-current={current[0] === id ? "page" : undefined}
-                onClick={() => navTo(id)}
-              >
-                {label}
+          <div className="sidebar-head">
+            {logo}
+            <button
+              type="button"
+              className="mobile-menu"
+              aria-label="Meniu principal"
+              aria-controls="app-navigation"
+              aria-expanded={menuOpen}
+              onClick={() => setMenuOpen(!menuOpen)}
+            >
+              <Icon name={menuOpen ? "close" : "menu"} />
+            </button>
+          </div>
+          <div className={"sidebar-body" + (menuOpen ? " is-open" : "")} id="app-navigation">
+            <nav aria-label="Navigare principală">
+              {nav.map(([id, label]) => (
+                <button
+                  key={id}
+                  aria-current={current[0] === id ? "page" : undefined}
+                  onClick={() => navTo(id)}
+                >
+                  <Icon name={id} />
+                  {label}
+                </button>
+              ))}
+            </nav>
+            <div className="account">
+              <span className="avatar" aria-hidden="true">
+                {Array.from(session.username)[0]?.toLocaleUpperCase("ro")}
+              </span>
+              <div>
+                <strong>{session.username}</strong>
+                <small>{tr(session.role)}</small>
+              </div>
+              <button aria-label="Deconectare" title="Deconectare" onClick={logout}>
+                <Icon name="logout" />
               </button>
-            ))}
-          </nav>
-          <div className="account">
-            <strong>{session.username}</strong>
-            <small>{tr(session.role)}</small>
-            <button onClick={() => setSession(null)}>Deconectare</button>
+            </div>
           </div>
         </aside>
         <main className="content">
           <header className="top">
-            <span>{brand}</span>
-            <span aria-hidden="true">/</span>
-            {subtitle}
+            <div className="crumb">
+              <Icon name={current[0]} />
+              <span>{brand}</span>
+              <i>/</i>
+              {current[1]}
+            </div>
+            <span className="date">
+              <Icon name="calendar" />
+              {new Intl.DateTimeFormat("ro-RO", { day: "numeric", month: "long", year: "numeric" }).format(
+                new Date(),
+              )}
+            </span>
           </header>
-          <h1>{current[1]}</h1>
+          {dashboard ? (
+            <section className="overview">
+              <img src={portrait} alt="" />
+              <div className="overview-copy">
+                <div className="cover-label">
+                  <i />
+                  {subtitle}
+                </div>
+                <h1>{current[1]}</h1>
+                <p>{mission}</p>
+                <button className="hero-action" onClick={() => navTo(shortcut[0])}>
+                  {shortcut[1]}
+                  <Icon name="arrow" />
+                </button>
+              </div>
+            </section>
+          ) : (
+            <h1 className="page-title">{current[1]}</h1>
+          )}
           <div key={current[0]}>{render({ page: current[0], navigate: navTo })}</div>
         </main>
       </div>
@@ -415,13 +599,26 @@ export function Dashboard({
         <div className="metrics">
           {Object.entries(metrics).map(([field, [label, page]]) => (
             <button className="metric" key={field} onClick={() => navigate(page)}>
-              <span>{label}</span>
+              <span className="metric-icons">
+                <span className="metric-icon">
+                  <Icon name={page} />
+                </span>
+                <Icon name="diagonal" />
+              </span>
               <strong>{result.data?.[field]?.toLocaleString("ro-RO") ?? "—"}</strong>
+              <span className="metric-label">{label}</span>
             </button>
           ))}
         </div>
       </Result>
-      <Section title="Activitate recentă">
+      <Section
+        title="Activitate recentă"
+        action={
+          <NavLink onClick={() => navigate("jobs")}>
+            Toate joburile <Icon name="arrow" />
+          </NavLink>
+        }
+      >
         <Jobs compact />
       </Section>
     </>
@@ -429,10 +626,15 @@ export function Dashboard({
 }
 export function Jobs({ compact = false }: { compact?: boolean }) {
   const list = useQuery<Row[]>("/jobs", 4000);
+  const gpu = useQuery<Row>("/gpu", 4000);
   const { request, role } = useSession();
   const action = useAction();
   return (
     <>
+      {gpu.data?.shared && <p role="status">
+        GPU · {gpu.data.owner ? "rezervat de " + gpu.data.owner : "liber"}
+        {gpu.data.waiting.length > 0 && " · În așteptare: " + gpu.data.waiting.join(", ")}
+      </p>}
       {action.notice}
       <Result result={list} empty="Niciun job înregistrat.">
         <Table

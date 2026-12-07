@@ -19,7 +19,7 @@ Testele din `console.spec.js` deschid buildurile în Chromium și interceptează
 
 ## Verificarea serviciilor Kubernetes
 
-Pornește port-forward separat pentru fiecare Service UI conform README-ului proiectului. În mediul procesului setează `HERMES_UI_URL`, `HERMES_UI_USER`, `HERMES_UI_PASSWORD` și variabilele echivalente cu prefixul `ATHENA_`. Folosește conturile locale proprii și URL-urile loopback ale celor două servicii.
+În laborator setează URL-urile la `http://hermes.localhost:8088/` și `http://athena.localhost:8088/`. Testele verifică și tema Keycloak, reîncărcarea sesiunii și deconectarea. În profilul independent pornește port-forward separat pentru fiecare Service UI. În mediul procesului setează `HERMES_UI_URL`, `HERMES_UI_USER`, `HERMES_UI_PASSWORD` și variabilele echivalente cu prefixul `ATHENA_`. Folosește conturile locale proprii și URL-urile loopback ale celor două servicii.
 
 ```sh
 UI_LIVE_ONLY=1 npm test -- live.spec.js

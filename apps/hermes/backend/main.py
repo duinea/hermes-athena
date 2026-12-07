@@ -1,16 +1,18 @@
 import json
 import re
+import ipaddress
 from uuid import UUID
 
+import oracledb
 from fastapi import Depends, HTTPException
 from fastapi.responses import FileResponse
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, HttpUrl, model_validator
 
 from packages.runtime.api import admin, analyst, base, user
 from packages.runtime.db import audit, dump, one, rows, tx, uid
 
 from .collector import checked
-from .service import package_file, queue_url, source_view, start_export
+from .service import package_file, queue_poll, queue_url, source_view, start_export
 
 app = base("Hermes", dict(sources="sources", articles="articles", exports="exports", jobs="jobs"))
 
@@ -41,7 +43,8 @@ class Collect(BaseModel):
 @app.get("/api/sources")
 def sources(who=Depends(user)):
     with tx() as cur:
-        return [source_view(s) for s in rows(cur, "select * from sources order by name")]
+        return [source_view(s) for s in rows(cur, """select s.*,t.site_url from sources s
+                left join source_sites t on t.source_id=s.id order by s.name""")]
 
 
 def save(cur, key, src):
@@ -78,6 +81,52 @@ def add(src: SourceForm, who=Depends(admin)):
     return {"id": key}
 
 
+class SiteForm(BaseModel):
+    url: str = Field(min_length=1, max_length=2048)
+
+
+@app.post("/api/sources/site", status_code=202)
+def add_site(req: SiteForm, who=Depends(admin)):
+    raw = req.url.strip()
+    try:
+        if any(ord(c) < 33 or c == chr(92) for c in raw):
+            raise ValueError("invalid_url")
+        parsed = HttpUrl(raw if "://" in raw else "https://" + raw)
+        host = parsed.host
+        site = str(parsed).split("#", 1)[0]
+        checked(site, [host])
+        if not host or "." not in host or host.endswith(".localhost"):
+            raise ValueError("invalid_host")
+        try:
+            ip = ipaddress.ip_address(host)
+        except ValueError:
+            ip = None
+        if ip and not ip.is_global:
+            raise ValueError("non_public_address")
+        domains = [host]
+        if not ip and not host.startswith("www.") and len(host) <= 249:
+            domains.append("www." + host)
+        src = SourceForm(name=host[:150], domains=domains)
+    except ValueError:
+        raise HTTPException(422, "Introdu o adresă HTTP sau HTTPS a unui site public.")
+    key = uid()
+    try:
+        with tx() as cur:
+            save(cur, key, src)
+            cur.execute("insert into source_sites(source_id,site_url) values(:1,:2)", [key, site])
+            job_id = queue_poll(cur, key, "discover", site, src.interval_minutes)
+            cur.execute("update sources set last_result='discovery_pending' where id=:1", [key])
+            audit(cur, who["username"], "source.discover", key)
+    except oracledb.IntegrityError as exc:
+        if exc.args[0].code != 1:
+            raise
+        with tx() as cur:
+            if one(cur, "select source_id from source_sites where site_url=:u", u=site):
+                raise HTTPException(409, "Acest site este deja în registru.") from exc
+        raise
+    return {"id": key, "job_id": job_id}
+
+
 @app.patch("/api/sources/{key}")
 def change(key: UUID, changes: dict, who=Depends(admin)):
     with tx() as cur:
@@ -86,6 +135,9 @@ def change(key: UUID, changes: dict, who=Depends(admin)):
             raise HTTPException(404)
         try:
             src = SourceForm.model_validate({**source_view(row), **changes})
+            site = one(cur, "select site_url from source_sites where source_id=:i", i=str(key))
+            if site:
+                checked(site["site_url"], src.domains)
         except ValueError:
             raise HTTPException(422, "Configurare invalidă")
         save(cur, str(key), src)

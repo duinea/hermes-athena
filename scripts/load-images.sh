@@ -13,6 +13,8 @@ while IFS=$'\t' read -r key name digest source source_digest; do
   if ! ctr --namespace k8s.io images ls -q | grep -Fx "$target" >/dev/null; then
     ctr --namespace k8s.io images tag "$name" "$target"
   fi
-  crictl inspecti "$target" >/dev/null
+  # containerd publishes the new image reference asynchronously to CRI.
+  timeout 15s bash -c 'until crictl inspecti "$1" >/dev/null 2>&1; do sleep 0.25; done' bash "$target" ||
+    crictl inspecti "$target" >/dev/null
   printf 'Loaded %s (source %s at %s)\n' "$target" "$source" "$source_digest"
 done < images.tsv

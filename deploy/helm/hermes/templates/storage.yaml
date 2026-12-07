@@ -60,3 +60,31 @@ spec:
   storageClassName: hermes-local
   accessModes: [ReadWriteOnce]
   resources: {requests: {storage: 8Gi}}
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata: {name: hermes-models, annotations: {"helm.sh/resource-policy": keep}}
+spec:
+  capacity: {storage: 8Gi}
+  volumeMode: Filesystem
+  accessModes: [ReadWriteOnce]
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: hermes-local
+  claimRef: {name: models, namespace: {{ .Release.Namespace }}}
+  local: {path: {{ printf "%s/hermes/models" .Values.storageRoot | quote }}}
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: kubernetes.io/hostname
+              operator: In
+              values: [{{ .Values.node | quote }}]
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: models, annotations: {"helm.sh/resource-policy": keep}}
+spec:
+  volumeName: hermes-models
+  storageClassName: hermes-local
+  accessModes: [ReadWriteOnce]
+  resources: {requests: {storage: 8Gi}}

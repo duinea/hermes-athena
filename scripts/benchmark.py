@@ -116,4 +116,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    from packages.runtime.gpu_slot import job_slot
+
+    with job_slot():
+        main()

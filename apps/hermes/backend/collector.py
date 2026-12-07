@@ -48,7 +48,7 @@ def resolve(host, port):
         not ip.is_global or ip.is_multicast or getattr(ip, "ipv4_mapped", None) for ip in ips
     ):
         raise ValueError("non_public_address")
-    return str(sorted(ips, key=str)[0])
+    return str(min(ips, key=lambda ip: (ip.version, int(ip))))
 
 
 def throttle(host, delay):
@@ -196,8 +196,10 @@ def links(content, base, domains):
     if not parsed.version:
         raise ValueError("invalid_feed")
     for item in parsed.entries[:40]:
-        url = urljoin(base, item.get("link", ""))
+        if not item.get("link"):
+            continue
         try:
+            url = urljoin(base, item.link).split("#", 1)[0]
             checked(url, domains)
         except ValueError:
             continue

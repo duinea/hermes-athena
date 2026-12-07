@@ -1,0 +1,94 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: inference}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {component: inference}}
+  template:
+    metadata: {labels: {component: inference}}
+    spec:
+      automountServiceAccountToken: false
+      nodeSelector: {kubernetes.io/hostname: {{ .Values.node | quote }}}
+      dnsPolicy: None
+      dnsConfig: {nameservers: ["127.0.0.1"]}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        supplementalGroups: [{{ .Values.renderGroup }}]
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: ollama
+          image: {{ .Values.runtimeImage | quote }}
+          imagePullPolicy: {{ .Values.pullPolicy }}
+          securityContext: &restricted
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: ["ALL"]}
+          env:
+            - {name: HOME, value: /tmp}
+            - {name: OLLAMA_HOST, value: "127.0.0.1:11434"}
+            - {name: OLLAMA_MODELS, value: /models}
+            - {name: OLLAMA_NOPRUNE, value: "1"}
+            - {name: OLLAMA_NO_CLOUD, value: "1"}
+            - {name: OLLAMA_MAX_LOADED_MODELS, value: "1"}
+            - {name: OLLAMA_NUM_PARALLEL, value: "1"}
+          readinessProbe:
+            exec:
+              command:
+                - sh
+                - -ec
+                - |
+                  for render in /sys/bus/pci/devices/0000:03:00.0/drm/renderD*; do
+                    if test -c "/dev/dri/${render##*/}"; then exec ollama list; fi
+                  done
+                  exit 1
+            periodSeconds: 10
+          resources:
+            requests: {cpu: 500m, memory: 2Gi}
+            limits: {cpu: "6", memory: 14Gi, amd.com/gpu: "1"}
+          volumeMounts:
+            - {name: models, mountPath: /models, readOnly: true}
+            - {name: tmp, mountPath: /tmp}
+        {{- range $app, $port := dict "hermes" 11435 "athena" 11436 }}
+        - name: {{ $app }}
+          image: {{ required "gatewayImage must identify the application backend image" $.Values.gatewayImage | quote }}
+          imagePullPolicy: {{ $.Values.pullPolicy }}
+          command: ["uvicorn", "ops.lab_inference:api", "--host", "0.0.0.0", "--port", {{ $port | quote }}, "--no-access-log"]
+          env: [{name: GPU_CLIENT, value: {{ $app }}}]
+          securityContext: *restricted
+          readinessProbe: {httpGet: {path: /api/version, port: {{ $port }}}, periodSeconds: 5}
+          resources: {requests: {cpu: 20m, memory: 64Mi}, limits: {cpu: "1", memory: 192Mi}}
+          volumeMounts: [{name: slot, mountPath: /run/lab-gpu, readOnly: true}]
+        {{- end }}
+      volumes:
+        - {name: models, hostPath: {path: /srv/hermes-athena/lab-gpu/models, type: Directory}}
+        - {name: slot, hostPath: {path: /srv/hermes-athena/lab-gpu/slot, type: Directory}}
+        - {name: tmp, emptyDir: {sizeLimit: 2Gi}}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: inference}
+spec:
+  podSelector: {}
+  policyTypes: [Egress, Ingress]
+  ingress:
+  {{- range $app, $port := dict "hermes" 11435 "athena" 11436 }}
+    - from:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: {{ $app }}}}
+          podSelector:
+            matchExpressions:
+              - {key: component, operator: In, values: [worker{{ if eq $app "athena" }}, api{{ end }}]}
+      ports: [{port: {{ $port }}, protocol: TCP}]
+  {{- end }}
+{{- range $app, $config := dict "hermes" (list "10.96.0.41" 11435) "athena" (list "10.96.0.42" 11436) }}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: {{ $app }}}
+spec:
+  clusterIP: {{ index $config 0 }}
+  selector: {component: inference}
+  ports: [{name: inference, port: 11434, targetPort: {{ index $config 1 }}}]
+{{- end }}

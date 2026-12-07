@@ -6,6 +6,7 @@ from threading import Event, Thread
 
 import oracledb
 
+from . import gpu_slot
 from .db import dump, one, tx, uid
 
 LEASE = 120
@@ -112,46 +113,62 @@ def renew(job, stop):
             logging.warning("lease renewal unavailable")
 
 
+def run_one(handlers, on_failure):
+    job = claim(on_failure)
+    if job is None:
+        return False
+    stop = Event()
+    thread = Thread(target=renew, args=(job, stop), daemon=True)
+    thread.start()
+    try:
+        handlers[job[1]](job, job[2])
+    except Exception as exc:
+        code = getattr(exc, "code", None) or type(exc).__name__
+        if isinstance(exc, oracledb.Error):
+            code = exc.args[0].full_code
+        with owned(job) as cur:
+            cur.execute(
+                "update job_attempts set ended_at=systimestamp,outcome=:1 where id=:2",
+                [str(code)[:100], job[3]],
+            )
+            cur.execute(
+                """update jobs set state=case when attempts>=:n then 'failed' else 'pending' end,
+                error_code=:err, available_at=systimestamp+numtodsinterval(10*power(2,attempts),'SECOND')
+                where id=:i""",
+                n=LIMIT,
+                err=str(code)[:100],
+                i=job[0],
+            )
+            if (
+                one(cur, "select state from jobs where id=:i", i=job[0])["state"]
+                == "failed"
+            ):
+                cur.execute(
+                    "update jobs set finished_at=systimestamp where id=:1", [job[0]]
+                )
+                on_failure(cur, job[0], job[1], job[2], str(code)[:100])
+    finally:
+        stop.set()
+        thread.join(timeout=1)
+    return True
+
+
 def run(handlers, on_failure):
     while True:
         try:
-            job = claim(on_failure)
-            if job is None:
+            if gpu_slot.enabled():
+                with tx() as cur:
+                    cur.execute("""select 1 from jobs where (state='pending' and attempts<:n
+                        and available_at<=systimestamp) or (state='running' and lease_until<systimestamp)
+                        fetch first 1 row only""", n=LIMIT)
+                    pending = bool(cur.fetchone())
+                if not pending:
+                    time.sleep(2)
+                    continue
+            with gpu_slot.job_slot():
+                worked = run_one(handlers, on_failure)
+            if not worked:
                 time.sleep(2)
-                continue
-            stop = Event()
-            thread = Thread(target=renew, args=(job, stop), daemon=True)
-            thread.start()
-            try:
-                handlers[job[1]](job, job[2])
-            except Exception as exc:
-                code = getattr(exc, "code", None) or type(exc).__name__
-                if isinstance(exc, oracledb.Error):
-                    code = exc.args[0].full_code
-                with owned(job) as cur:
-                    cur.execute(
-                        "update job_attempts set ended_at=systimestamp,outcome=:1 where id=:2",
-                        [str(code)[:100], job[3]],
-                    )
-                    cur.execute(
-                        """update jobs set state=case when attempts>=:n then 'failed' else 'pending' end,
-                        error_code=:err, available_at=systimestamp+numtodsinterval(10*power(2,attempts),'SECOND')
-                        where id=:i""",
-                        n=LIMIT,
-                        err=str(code)[:100],
-                        i=job[0],
-                    )
-                    if (
-                        one(cur, "select state from jobs where id=:i", i=job[0])["state"]
-                        == "failed"
-                    ):
-                        cur.execute(
-                            "update jobs set finished_at=systimestamp where id=:1", [job[0]]
-                        )
-                        on_failure(cur, job[0], job[1], job[2], str(code)[:100])
-            finally:
-                stop.set()
-                thread.join(timeout=1)
         except Exception as exc:
             logging.warning("worker cycle: %s", type(exc).__name__)
             time.sleep(3)

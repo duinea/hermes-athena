@@ -1,0 +1,55 @@
+image:
+  digest: sha256:00c9734983e74ae35a1fc18eaee9e9da13f3dde95c4e45b3b8c3b60e0dbd2d17
+versionOverride: v3.8.0
+service:
+  spec:
+    type: ClusterIP
+api:
+  dashboard: false
+ingressClass:
+  enabled: false
+providers:
+  kubernetesIngress:
+    enabled: false
+  kubernetesCRD:
+    enabled: false
+  kubernetesGateway:
+    enabled: true
+gateway:
+  name: lab
+  listeners:
+    web: null
+    auth:
+      port: 8000
+      hostname: auth.localhost
+      protocol: HTTP
+      namespacePolicy:
+        from: Selector
+        selector:
+          matchLabels:
+            kubernetes.io/metadata.name: identity
+    hermes:
+      port: 8000
+      hostname: hermes.localhost
+      protocol: HTTP
+      namespacePolicy:
+        from: Selector
+        selector:
+          matchLabels:
+            kubernetes.io/metadata.name: hermes
+    athena:
+      port: 8000
+      hostname: athena.localhost
+      protocol: HTTP
+      namespacePolicy:
+        from: Selector
+        selector:
+          matchLabels:
+            kubernetes.io/metadata.name: athena
+tracing:
+  sampleRate: 1.0
+  otlp:
+    enabled: true
+    http:
+      enabled: true
+      endpoint: http://alloy.monitoring.svc:4318/v1/traces

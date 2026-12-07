@@ -6,6 +6,7 @@ from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.responses import JSONResponse
 from fastapi.security import HTTPBasicCredentials
 
+from . import gpu_slot, oidc
 from .db import audit, one, rows, tx
 from .users import matches
 
@@ -14,6 +15,8 @@ def security(authorization: str | None = Header(default=None)):
     if not authorization or len(authorization) > 8192:
         return None
     scheme, _, encoded = authorization.partition(" ")
+    if oidc.config()["provider"] == "keycloak":
+        return oidc.identity(encoded) if scheme.lower() == "bearer" else None
     if scheme.lower() != "basic":
         return None
     try:
@@ -26,7 +29,9 @@ def security(authorization: str | None = Header(default=None)):
     return None
 
 
-def user(cred: HTTPBasicCredentials | None = Depends(security)):
+def user(cred=Depends(security)):
+    if isinstance(cred, dict):
+        return cred
     if cred and len(cred.username) <= 120 and len(cred.password) <= 1024:
         with tx() as cur:
             record = one(
@@ -53,6 +58,7 @@ def admin(who=Depends(user)):
 
 def base(name, tables):
     app = FastAPI(title=name, docs_url=None, redoc_url=None)
+    app.get("/api/auth/config")(oidc.config)
     app.get("/api/me")(user)
 
     @app.exception_handler(oracledb.Error)
@@ -83,6 +89,10 @@ def base(name, tables):
                 key: one(cur, f"select count(*) n from {table}")["n"]
                 for key, table in tables.items()
             }
+
+    @app.get("/api/gpu")
+    def gpu(who=Depends(user)):
+        return gpu_slot.status()
 
     @app.get("/api/jobs")
     def jobs(who=Depends(user)):

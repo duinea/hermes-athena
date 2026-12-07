@@ -6,7 +6,7 @@ from packages.runtime.jobs import owned
 
 from .identity import matched_identifier
 from .ontology import Statement
-from .provider import SETTINGS, InvalidExtraction, Ollama, grounded
+from .provider import PROMPT_VERSION, SETTINGS, InvalidExtraction, Ollama, grounded
 from .scoring import LocalReferences, assess
 from .semantics import verified_sentence
 
@@ -113,7 +113,7 @@ def analyze(job, payload):
     metadata = {
         "model": provider.model,
         "schema_version": "1",
-        "prompt_version": "extract-v1",
+        "prompt_version": PROMPT_VERSION,
         "settings": SETTINGS,
     }
     try:

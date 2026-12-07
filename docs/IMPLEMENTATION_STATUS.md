@@ -59,11 +59,11 @@ Ambele `npm run build` au trecut cu TypeScript și Vite. Rularea din `tests/ui` 
 
 ## Inferență locală reală
 
-**Neexecutată.** A fost pregătit modelul Qwen2.5 7B Instruct Q4_K_M la `%LOCALAPPDATA%/HermesAthena/artifacts/model`. Manifestul și cele cinci bloburi însumează **4.683.088.190 de octeți** și au trecut verificarea de digest și dimensiune. Digestul manifestului este `845dbda0ea48ed749caafd9e6037047aa19acfcfd82e704d7ca97d631a0b697e`. Pe Linux se copiază conținutul în volumul bundle. Analiza și benchmark-ul se rulează în podul Athena după încărcarea modelului. Nu s-au măsurat acuratețea, latența LLM sau viteza de procesare.
+Pe 7 decembrie 2026, în laboratorul Kubernetes, API-ul a confirmat modelul Qwen2.5 14B Instruct Q4_K_M și promptul `extract-v2`. Workerul a extras dintr-un text sintetic în română semnarea unui contract, cu subiectul, obiectul și citatul exact. Rezultatele comparației între modele sunt în [evaluarea locală](EVALUATION.md).
 
 ## Accelerare GPU în pod
 
-**Neexecutată.** Windows identifică RX 9070 XT, driver 32.0.32029.2010. Rămân de confirmat accesul Linux la placă, driverul, device plugin-ul, resursa allocatable, backendul activ și memoria utilizată în timpul inferenței. Comanda este `bash scripts/gpu-check.sh "$CTX"`, completată cu măsurarea din [ghidul GPU](GPU.md).
+Pe RX 9070 XT, Ollama a raportat modelul integral pe GPU și 10,1 GiB VRAM pentru contextul de 8192 de tokeni. [Verificarea inferenței](GPU.md)
 
 ## Izolarea rețelei
 

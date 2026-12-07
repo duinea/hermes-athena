@@ -1,0 +1,39 @@
+persistence:
+  enabled: true
+  storageClassName: lab-local-retain
+  size: 1Gi
+datasources:
+  datasources.yaml:
+    apiVersion: 1
+    datasources:
+      - name: Prometheus
+        type: prometheus
+        uid: prometheus
+        access: proxy
+        url: http://prometheus-server
+        isDefault: true
+      - name: Loki
+        type: loki
+        uid: loki
+        access: proxy
+        url: http://loki:3100
+      - name: Jaeger
+        type: jaeger
+        uid: jaeger
+        access: proxy
+        url: http://jaeger:16686
+grafana.ini:
+  feature_toggles:
+    enable: jaegerEnableGrpcEndpoint
+deploymentStrategy:
+  type: Recreate
+dashboardProviders:
+  dashboardproviders.yaml:
+    apiVersion: 1
+    providers:
+      - name: lab
+        orgId: 1
+        folder: Laborator
+        type: file
+        options:
+          path: /var/lib/grafana/dashboards/lab

@@ -1,0 +1,144 @@
+apiVersion: v1
+kind: Service
+metadata: {name: keycloak}
+spec:
+  clusterIP: 10.96.0.45
+  selector: {app: keycloak}
+  ports: [{name: http, port: 8080}]
+---
+apiVersion: v1
+kind: Service
+metadata: {name: postgres}
+spec:
+  selector: {app: postgres}
+  ports: [{port: 5432}]
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: postgres}
+spec:
+  storageClassName: lab-local-retain
+  accessModes: [ReadWriteOnce]
+  resources: {requests: {storage: 2Gi}}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: postgres}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: postgres}}
+  template:
+    metadata: {labels: {app: postgres}}
+    spec:
+      automountServiceAccountToken: false
+      securityContext: {runAsNonRoot: true, runAsUser: 70, runAsGroup: 70, fsGroup: 70, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: postgres
+          image: docker.io/library/postgres:17-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
+          securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+          env:
+            - {name: PGDATA, value: /var/lib/postgresql/data/pgdata}
+            - {name: POSTGRES_DB, value: keycloak}
+            - {name: POSTGRES_USER, value: keycloak}
+            - {name: POSTGRES_PASSWORD, valueFrom: {secretKeyRef: {name: database, key: password}}}
+          readinessProbe: {exec: {command: [pg_isready, -U, keycloak]}, periodSeconds: 5}
+          resources: {requests: {cpu: 50m, memory: 96Mi}, limits: {cpu: "1", memory: 384Mi}}
+          volumeMounts: [{name: db, mountPath: /var/lib/postgresql/data}]
+      volumes: [{name: db, persistentVolumeClaim: {claimName: postgres}}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: keycloak}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: keycloak}}
+  template:
+    metadata: {labels: {app: keycloak}}
+    spec:
+      automountServiceAccountToken: false
+      securityContext: {runAsNonRoot: true, runAsUser: 1000, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: keycloak
+          image: quay.io/keycloak/keycloak:26.8.2@sha256:b12c63c23040beff917078db3d32acfefae21383dc96362cd4b47dd7a9e3ec43
+          args: [start, --cache=local]
+          securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+          env:
+            - {name: KC_DB, value: postgres}
+            - {name: KC_DB_URL, value: "jdbc:postgresql://postgres:5432/keycloak"}
+            - {name: KC_DB_USERNAME, value: keycloak}
+            - {name: KC_DB_PASSWORD, valueFrom: {secretKeyRef: {name: database, key: password}}}
+            - {name: KC_BOOTSTRAP_ADMIN_USERNAME, value: lab-admin}
+            - {name: KC_BOOTSTRAP_ADMIN_PASSWORD, valueFrom: {secretKeyRef: {name: admin, key: password}}}
+            - {name: KC_HOSTNAME, value: "http://auth.localhost:8088"}
+            - {name: KC_HTTP_ENABLED, value: "true"}
+            - {name: KC_HEALTH_ENABLED, value: "true"}
+          readinessProbe: {httpGet: {path: /health/ready, port: 9000}, periodSeconds: 5}
+          resources: {requests: {cpu: 150m, memory: 512Mi}, limits: {cpu: "2", memory: 1Gi}}
+          volumeMounts: [{name: themes, mountPath: /opt/keycloak/themes, readOnly: true}]
+      volumes:
+        - name: themes
+          projected:
+            sources:
+              - configMap:
+                  name: login-template
+                  items:
+                    - {key: login.ftl, path: console/login/login.ftl}
+                    - {key: theme.properties, path: console/login/theme.properties}
+                    - {key: login.js, path: console/login/resources/login.js}
+                    - {key: theme.css, path: console/login/resources/theme.css}
+                    - {key: emblem.svg, path: console/login/resources/emblem.svg}
+                    - {key: dm-sans.ttf, path: console/login/resources/fonts/dm-sans.ttf}
+                    - {key: instrument-serif.ttf, path: console/login/resources/fonts/instrument-serif.ttf}
+                    - {key: dmsans-OFL.txt, path: console/login/resources/fonts/dmsans-OFL.txt}
+                    - {key: instrumentserif-OFL.txt, path: console/login/resources/fonts/instrumentserif-OFL.txt}
+              - configMap:
+                  name: hermes-theme
+                  items:
+                    - {key: theme.properties, path: hermes/login/theme.properties}
+                    - {key: portrait.webp, path: hermes/login/resources/portrait.webp}
+              - configMap:
+                  name: athena-theme
+                  items:
+                    - {key: theme.properties, path: athena/login/theme.properties}
+                    - {key: portrait.webp, path: athena/login/resources/portrait.webp}
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata: {name: keycloak}
+spec:
+  parentRefs: [{name: lab, namespace: ingress-system, sectionName: auth}]
+  hostnames: [auth.localhost]
+  rules: [{backendRefs: [{name: keycloak, port: 8080}]}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: identity}
+spec:
+  podSelector: {matchLabels: {app: keycloak}}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: ingress-system}}
+          podSelector: {matchLabels: {app.kubernetes.io/name: traefik}}
+        - namespaceSelector: {matchExpressions: [{key: kubernetes.io/metadata.name, operator: In, values: [hermes, athena]}]}
+          podSelector: {matchLabels: {component: api}}
+      ports: [{port: 8080}]
+  egress:
+    - to: [{podSelector: {matchLabels: {app: postgres}}}]
+      ports: [{port: 5432}]
+    - to:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: kube-system}}
+          podSelector: {matchLabels: {k8s-app: kube-dns}}
+      ports: [{port: 53, protocol: TCP}, {port: 53, protocol: UDP}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: database}
+spec:
+  podSelector: {matchLabels: {app: postgres}}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from: [{podSelector: {matchLabels: {app: keycloak}}}]
+      ports: [{port: 5432}]

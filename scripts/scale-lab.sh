@@ -7,7 +7,8 @@ app=${1:?hermes or athena}; ctx=${2:?context}; action=${3:?start or stop}
 k=(kubectl --context "$ctx" -n "$app")
 "${k[@]}" get ns "$app" -o name | grep -Fx "namespace/$app"
 apps=(deploy/api deploy/worker deploy/ui)
-[[ "$app" != athena ]] || apps+=(deploy/ollama)
+shared=$(helm --kube-context "$ctx" -n "$app" get values "$app" -a -o json | python3 -c 'import json,sys; print(json.load(sys.stdin).get("labGpu",False))')
+[[ "$shared" == True ]] || apps+=(deploy/ollama)
 case "$action" in
   stop)
     if [[ "$app" == hermes ]]; then

@@ -97,14 +97,14 @@ Scrieți fișiere separate `/private/hermes.yaml` și `/private/athena.yaml`. Am
 bash scripts/deploy.sh hermes "$CTX" /media/software/apps/hermes/images.json /private/hermes.yaml
 bash scripts/deploy.sh athena "$CTX" /media/software/apps/athena/images.json /private/athena.yaml -f deploy/helm/athena/values-offline.yaml
 kubectl --context "$CTX" -n hermes logs job/migrate-v1 -c migrate
-kubectl --context "$CTX" -n athena logs job/load-qwen25-845dbda0
+kubectl --context "$CTX" -n athena logs job/load-qwen25-14b-7cdf5a01
 kubectl --context "$CTX" get pvc -A
 kubectl --context "$CTX" get pv
 bash scripts/provision-user.sh hermes "$CTX" operator admin
 bash scripts/provision-user.sh athena "$CTX" operator admin
 ```
 
-Accesul UI este local. Executați fiecare port-forward într-un terminal dedicat.
+În laboratorul cu Keycloak folosiți [Hermes](http://hermes.localhost:8088/) și [Athena](http://athena.localhost:8088/). Administrarea conturilor este descrisă în [arhitectură](ARCHITECTURE.md#autentificare-prin-keycloak). Pașii cu `provision-user.sh` și port-forward separat se aplică profilului independent. Executați fiecare port-forward într-un terminal dedicat.
 
 ```sh
 kubectl --context "$CTX" -n hermes port-forward --address 127.0.0.1 svc/ui 8101:8080

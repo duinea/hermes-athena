@@ -1,3 +1,4 @@
+import portrait from "./assets/portrait.webp";
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { createRoot } from "react-dom/client";
@@ -49,6 +50,7 @@ function SourceEditor({ source, onSaved }: { source?: Row; onSaved: () => void }
   }
   return (
     <form onSubmit={save}>
+      {source?.site_url && <p>Site înscris · {source.site_url}</p>}
       <div className="fields">
         <Field title="Denumire">
           <input name="name" required maxLength={150} defaultValue={source?.name} />
@@ -65,7 +67,7 @@ function SourceEditor({ source, onSaved }: { source?: Row; onSaved: () => void }
         <Field title="URL flux RSS (opțional)">
           <input name="rss_url" type="url" defaultValue={source?.rss_url} />
         </Field>
-        <Field title="Interval RSS în minute">
+        <Field title="Interval de colectare în minute">
           <input
             type="number"
             min="1"
@@ -84,39 +86,72 @@ function SourceEditor({ source, onSaved }: { source?: Row; onSaved: () => void }
     </form>
   );
 }
+function SiteEditor({ onSaved }: { onSaved: () => void }) {
+  const { request } = useSession();
+  const action = useAction();
+  function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const url = new FormData(e.currentTarget).get("url");
+    void action.run(async () => {
+      await request("/sources/site", jsonPost({ url }));
+      onSaved();
+    });
+  }
+  return (
+    <form onSubmit={submit}>
+      <Field title="Adresa site-ului">
+        <input name="url" inputMode="url" placeholder="https://publicatie.ro" required maxLength={2048} />
+      </Field>
+      <p>Hermes caută un flux RSS sau Atom. Pe paginile HTML, Gemma selectează linkurile către articole. Colectarea se repetă la fiecare oră.</p>
+      <button disabled={action.busy}>Configurează și colectează</button>
+      {action.notice}
+    </form>
+  );
+}
+
 function Sources() {
   const list = useQuery<Row[]>("/sources", 7000);
   const { role } = useSession();
   const [edit, setEdit] = useState<Row | null | undefined>();
+  const [manual, setManual] = useState(false);
+  const [notice, setNotice] = useState("");
+  function saved() {
+    setEdit(undefined);
+    list.refresh();
+  }
   return (
     <>
+      {notice && <p role="status">{notice}</p>}
       {edit !== undefined && (
         <Section
           title={edit ? "Editează sursa" : "Adaugă o sursă"}
           action={<NavLink onClick={() => setEdit(undefined)}>Închide</NavLink>}
         >
-          <SourceEditor
-            key={edit?.id ?? "new"}
-            source={edit ?? undefined}
-            onSaved={() => {
-              setEdit(undefined);
-              list.refresh();
-            }}
-          />
+          {edit || manual ? (
+            <SourceEditor key={edit?.id ?? "new"} source={edit ?? undefined} onSaved={saved} />
+          ) : (
+            <SiteEditor onSaved={() => {
+              setNotice("Site înregistrat. Urmărește colectarea în Joburi și articolele extrase în Articole.");
+              saved();
+            }} />
+          )}
+          {!edit && <NavLink onClick={() => setManual(!manual)}>
+            {manual ? "Configurare din link" : "Configurare manuală"}
+          </NavLink>}
         </Section>
       )}
       <Section
         title="Registrul surselor"
-        action={role === "admin" && <button onClick={() => setEdit(null)}>Adaugă sursă</button>}
+        action={role === "admin" && <button onClick={() => { setManual(false); setNotice(""); setEdit(null); }}>Adaugă sursă</button>}
       >
         <Result result={list} empty="Nicio sursă configurată.">
           <Table
-            cols={["Sursă", "Domenii", "Colectare RSS", "Stare", "Ultimul rezultat", ""]}
+            cols={["Sursă", "Domenii", "Colectare periodică", "Stare", "Ultimul rezultat", ""]}
             rows={list.data ?? []}
             render={(r) => [
               r.name,
               r.domains.join(", "),
-              r.rss_url ? r.interval_minutes + " min" : "—",
+              r.rss_url || r.site_url ? (r.rss_url ? "RSS" : "Site") + " · " + r.interval_minutes + " min" : "—",
               r.active ? "Activă" : "Inactivă",
               tr(r.last_result),
               role === "admin" && <NavLink onClick={() => setEdit(r)}>Editează</NavLink>,
@@ -320,5 +355,5 @@ function page({ page, navigate }: PageProps) {
   }
 }
 createRoot(document.getElementById("root")!).render(
-  <Console brand="Hermes" subtitle="Colectare și transfer" nav={nav} render={page} />,
+  <Console portrait={portrait} brand="Hermes" subtitle="Colectare și transfer" nav={nav} render={page} />,
 );

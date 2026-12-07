@@ -9,6 +9,7 @@
   },
   "dependencies": {
     "cytoscape": "3.33.1",
+    "keycloak-js": "26.2.5",
     "react": "19.2.3",
     "react-dom": "19.2.3"
   },

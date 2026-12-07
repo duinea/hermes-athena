@@ -1,0 +1,23 @@
+server:
+  retention: 3d
+  persistentVolume:
+    storageClass: lab-local-retain
+    size: 5Gi
+alertmanager: {enabled: false}
+prometheus-pushgateway: {enabled: false}
+prometheus-node-exporter:
+  hostNetwork: false
+  extraArgs:
+    - --collector.drm
+extraScrapeConfigs: |
+  - job_name: lab-gpu
+    scrape_interval: 5s
+    scrape_timeout: 4s
+    params:
+      collect[]: [drm, hwmon]
+    metric_relabel_configs:
+      - source_labels: [__name__, chip]
+        regex: 'node_drm_.*;.*|node_hwmon_.*;.*0000:03:00_0'
+        action: keep
+    static_configs:
+      - targets: ["prometheus-prometheus-node-exporter.monitoring.svc:9100"]

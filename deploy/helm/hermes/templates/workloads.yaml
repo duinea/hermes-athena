@@ -17,6 +17,10 @@ spec:
           securityContext: {{- include "restricted" . | nindent 12 }}
           command: ["uvicorn","apps.hermes.backend.main:app","--host","0.0.0.0","--port","8000"]
           {{- include "runtime.env" . | nindent 10 }}
+          {{- if .Values.labKeycloak }}
+            - {name: KEYCLOAK_URL, value: "http://auth.localhost:8088"}
+            - {name: KEYCLOAK_INTERNAL_URL, value: "http://10.96.0.45:8080"}
+          {{- end }}
           ports: [{containerPort: 8000}]
           readinessProbe:
             httpGet: {path: /health/ready, port: 8000}
@@ -29,9 +33,16 @@ spec:
             requests: {cpu: 50m, memory: 96Mi}
             limits: {cpu: "1", memory: 512Mi}
           volumeMounts:
+            {{- if .Values.labGpu }}
+            - {name: gpu-slot, mountPath: /run/lab-gpu, readOnly: true}
+            {{- end }}
             - {name: tmp, mountPath: /tmp}
             - {name: data, mountPath: /data}
       volumes:
+        {{- if .Values.labGpu }}
+        - name: gpu-slot
+          hostPath: {path: /srv/hermes-athena/lab-gpu/slot, type: Directory}
+        {{- end }}
         - {name: tmp, emptyDir: {sizeLimit: 256Mi}}
         - {name: data, persistentVolumeClaim: {claimName: data}}
 ---
@@ -47,6 +58,9 @@ spec:
     spec:
       {{- include "pod.base" . | nindent 6 }}
       dnsPolicy: ClusterFirst
+      {{- if .Values.labGpu }}
+      hostAliases: [{ip: "10.96.0.41", hostnames: [ollama]}]
+      {{- end }}
       containers:
         - name: worker
           image: {{ .Values.images.api | quote }}
@@ -62,10 +76,17 @@ spec:
             requests: {cpu: 50m, memory: 96Mi}
             limits: {cpu: "1", memory: 1Gi}
           volumeMounts:
+            {{- if .Values.labGpu }}
+            - {name: gpu-slot, mountPath: /run/lab-gpu, readOnly: true}
+            {{- end }}
             - {name: tmp, mountPath: /tmp}
             - {name: data, mountPath: /data}
             - {name: keys, mountPath: /keys, readOnly: true}
       volumes:
+        {{- if .Values.labGpu }}
+        - name: gpu-slot
+          hostPath: {path: /srv/hermes-athena/lab-gpu/slot, type: Directory}
+        {{- end }}
         - {name: tmp, emptyDir: {sizeLimit: 256Mi}}
         - {name: data, persistentVolumeClaim: {claimName: data}}
         - {name: keys, secret: {secretName: {{ .Values.secrets.keys }}}}

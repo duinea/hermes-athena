@@ -1,0 +1,10 @@
+[Unit]
+Description=Hermes and Athena Grafana on loopback
+After=network-online.target kubelet.service
+[Service]
+User=raduq
+ExecStart=/usr/local/bin/kubectl --kubeconfig=/home/raduq/.kube/config --context=hermes-athena-lab -n monitoring port-forward --address=127.0.0.1 service/grafana 3000:80
+Restart=always
+RestartSec=3
+[Install]
+WantedBy=multi-user.target

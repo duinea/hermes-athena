@@ -37,3 +37,10 @@ env:
   - name: DB_PASSWORD
     valueFrom: {secretKeyRef: {name: {{ .Values.secrets.runtime }}, key: password}}
 {{- end }}
+{{- define "pod.inferenceNames" -}}
+{{- $values := deepCopy .Values -}}
+{{- if .Values.labGpu -}}
+{{- $_ := set $values.serviceIPs "ollama" "10.96.0.42" -}}
+{{- end -}}
+{{ include "pod.staticNames" (dict "Values" $values) }}
+{{- end }}

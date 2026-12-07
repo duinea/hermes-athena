@@ -1,0 +1,49 @@
+controller:
+  type: deployment
+alloy:
+  extraPorts:
+    - {name: otlp-http, port: 4318, targetPort: 4318, protocol: TCP}
+  configMap:
+    content: |
+      discovery.kubernetes "gateway" {
+        role = "pod"
+        namespaces {
+          names = ["ingress-system"]
+        }
+      }
+      discovery.relabel "gateway" {
+        targets = discovery.kubernetes.gateway.targets
+        rule {
+          source_labels = ["__meta_kubernetes_namespace"]
+          target_label = "namespace"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_name"]
+          target_label = "pod"
+        }
+      }
+      loki.source.kubernetes "gateway" {
+        targets = discovery.relabel.gateway.output
+        forward_to = [loki.write.local.receiver]
+      }
+      loki.write "local" {
+        endpoint {
+          url = "http://loki:3100/loki/api/v1/push"
+        }
+      }
+      otelcol.receiver.otlp "gateway" {
+        http {
+          endpoint = "0.0.0.0:4318"
+        }
+        output {
+          traces = [otelcol.exporter.otlp.jaeger.input]
+        }
+      }
+      otelcol.exporter.otlp "jaeger" {
+        client {
+          endpoint = "jaeger:4317"
+          tls {
+            insecure = true
+          }
+        }
+      }
